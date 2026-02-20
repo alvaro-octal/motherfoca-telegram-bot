@@ -1,7 +1,7 @@
 {
   "name": "motherfoca-telegram-bot",
   "dependencies": {
-    "firebase-functions": "^4.1.1",
-    "prettier": "^2.8.3"
+    "firebase-functions": "^7.0.5",
+    "prettier": "^3.8.1"
   }
 }
