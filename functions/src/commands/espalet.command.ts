@@ -1,49 +1,58 @@
-import { AbstractCommand } from './abstract.command';
-import { Context } from 'telegraf';
 import { InputMediaPhoto } from 'telegraf/types';
+import { AbstractWebcamCommand } from './abstract.webcam.command';
 
-export class EspaletCommand extends AbstractCommand {
-    async invoke(ctx: Context): Promise<void> {
-        await ctx.sendChatAction('upload_photo');
+const METEOBLUE_URL = 'https://www.meteoblue.com/es/tiempo/webcams/el-portalet_francia_2985746';
 
-        const now: Date = new Date();
+export class EspaletCommand extends AbstractWebcamCommand {
+    readonly name: string = 'espalet';
 
-        const photos: InputMediaPhoto[] = [
-            {
-                type: 'photo',
-                media: `https://www.espalet.eu/webcams/Frontera_18072/000M.jpg?t=${now.getTime()}`,
-                caption: 'Portalet Francia',
-            },
-            {
-                type: 'photo',
-                media: `https://www.espalet.eu/webcams/Frontera_18008/000M.jpg?t=${now.getTime()}`,
-                caption: 'Portalet España',
-            },
-        ];
+    protected async fetchPhotos(): Promise<InputMediaPhoto[]> {
+        const response: Response = await fetch(METEOBLUE_URL);
+        if (!response.ok) {
+            throw new Error(`Failed to fetch webcams from meteoblue (${response.status})`);
+        }
 
-        const response: Response = await fetch('https://www.espalet.eu/');
         const body: string = await response.text();
+        return this.extractPhotos(body);
+    }
 
-        const regex =
-            // eslint-disable-next-line max-len
-            /https:\/\/www.espalet.eu\/webcams\/(\w+)_(\d+)\/(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})_(\d{2})_(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{3})_TIMING.jpg/gm;
+    private extractPhotos(html: string): InputMediaPhoto[] {
+        const photos: InputMediaPhoto[] = [];
+        const seen = new Set<string>();
+        const sections: string[] = html.split(/<div[^>]+class="[^"]*\bwebcam-container\b[^"]*"[^>]*>/i).slice(1);
 
-        let m: RegExpExecArray | null;
-
-        while ((m = regex.exec(body)) !== null) {
-            if (m.index === regex.lastIndex) {
-                regex.lastIndex++;
+        for (const section of sections) {
+            const hrefMatch = section.match(/class="webcam-img"[^>]*href="(https:\/\/imgproxy\.windy\.com\/[^"]+)"/i);
+            if (!hrefMatch) {
+                continue;
             }
+
+            const media: string = this.decodeHtmlEntities(hrefMatch[1]);
+            if (seen.has(media)) {
+                continue;
+            }
+            seen.add(media);
+
+            const titleMatch = section.match(/class="title webcam-city"[^>]*title="([^"]*)"/i);
+            const updateMatch = section.match(/class="last-update"[^>]*>([\s\S]*?)<\/span>/i);
+            const distanceMatch = section.match(/class="distance"[^>]*>([\s\S]*?)<\/span>/i);
+
+            const title: string = titleMatch ? this.cleanText(titleMatch[1]) : 'Webcam';
+            const details: string[] = [
+                updateMatch ? this.cleanText(updateMatch[1]) : '',
+                distanceMatch ? this.cleanText(distanceMatch[1]) : '',
+            ].filter(Boolean);
+
+            const rawCaption: string = details.length > 0 ? `${title} (${details.join(' · ')})` : title;
+            const caption: string = rawCaption.slice(0, AbstractWebcamCommand.MAX_CAPTION_LENGTH);
 
             photos.push({
                 type: 'photo',
-                media: m[0],
-                caption: `${m[1]} ${m[5]}-${m[6]}-${m[7]} ${m[8]}:${m[9]}:${m[10]}`,
+                media,
+                caption,
             });
         }
 
-        await ctx.replyWithMediaGroup(photos);
+        return photos;
     }
-
-    readonly name: string = 'espalet';
 }

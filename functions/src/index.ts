@@ -4,6 +4,9 @@ import { onRequest } from 'firebase-functions/v2/https';
 import { AbstractCommand } from './commands/abstract.command';
 import { StartCommand } from './commands/start.command';
 import { EspaletCommand } from './commands/espalet.command';
+import { BelaguaCommand } from './commands/belagua.command';
+import { CandanchuCommand } from './commands/candanchu.command';
+import { FormigalCommand } from './commands/formigal.command';
 import { defineString } from 'firebase-functions/params';
 import { IdCommand } from './commands/id.command';
 
@@ -31,7 +34,14 @@ function init(): Telegraf {
 export const webhook = onRequest({ region: 'europe-west6' }, async (req, res) => {
     const bot: Telegraf = init();
 
-    const commands: AbstractCommand[] = [new StartCommand(), new EspaletCommand(), new IdCommand()];
+    const commands: AbstractCommand[] = [
+        new StartCommand(),
+        new EspaletCommand(),
+        new BelaguaCommand(),
+        new CandanchuCommand(),
+        new FormigalCommand(),
+        new IdCommand(),
+    ];
 
     for (const command of commands) {
         bot.command(command.name, (ctx: Context): Promise<void> => command.invoke(ctx));
