@@ -19,7 +19,7 @@ function init(): Telegraf {
 
     bot = new Telegraf(defineString('TELEGRAM_TOKEN').value(), {
         telegram: {
-            webhookReply: true,
+            webhookReply: false,
         },
     });
 
@@ -27,12 +27,6 @@ function init(): Telegraf {
         logger.error('[Bot] Error', err);
         await ctx.reply(`Encountered an error for ${ctx.updateType}`);
     });
-
-    return bot;
-}
-
-export const webhook = onRequest({ region: 'europe-west6' }, async (req, res) => {
-    const bot: Telegraf = init();
 
     const commands: AbstractCommand[] = [
         new StartCommand(),
@@ -47,5 +41,17 @@ export const webhook = onRequest({ region: 'europe-west6' }, async (req, res) =>
         bot.command(command.name, (ctx: Context): Promise<void> => command.invoke(ctx));
     }
 
-    await bot.handleUpdate(req.body, res);
+    return bot;
+}
+
+export const webhook = onRequest({ region: 'europe-west6' }, async (req, res) => {
+    const bot: Telegraf = init();
+
+    try {
+        await bot.handleUpdate(req.body);
+    } finally {
+        if (!res.headersSent) {
+            res.status(200).send('ok');
+        }
+    }
 });
